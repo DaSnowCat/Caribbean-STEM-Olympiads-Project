@@ -1,14 +1,11 @@
 # IMPORTS
 import streamlit as st
 
-# MAIN HOMEPAGE
-
-
-# Main title
+# Title of the HomePage
 edu_agro = "Edu-Agro"
 st.title("🌱 Edu-Agro")
 
-# Edu-Agro tagline
+# Tagline for Edu-Agro
 st.write("Building Innovation and Climate Resilience")
 
 
