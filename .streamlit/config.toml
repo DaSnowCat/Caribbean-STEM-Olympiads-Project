@@ -4,16 +4,28 @@
 
 [theme]
 base = "light"
-textColor="#f8dae3"
-linkColor="#65edff"
-backgroundColor = "#48010190"
-primaryColor = "#ff0090"
-secondaryBackgroundColor = "#cce5fd"
-font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito"
-baseRadius = "medium"
-buttonRadius = "medium"
-borderColor = "#addee9"
 
-#Theme color for the sidebar of the app
+# Text colors
+textColor = "#203417"
+linkColor = "#005BA6"
+
+# Background colours for the pages
+backgroundColor = "#FFF2A8"
+secondaryBackgroundColor = "#ebc8ff"
+
+# Border colors
+primaryColor = "#C1440B"
+borderColor = "#704508" #Button border color
+
+
+#Font Styke
+font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito"
+
+#Button radius
+baseRadius = "large"
+buttonRadius = "medium"
+
+# Sidebar color (not applicable really)
 [theme.sidebar]
-backgroundColor = "#644b0e"
+backgroundColor = "#CDF391"
+secondaryBackgroundColor = "#B7EB73"

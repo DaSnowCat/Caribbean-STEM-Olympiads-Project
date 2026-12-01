@@ -12,3 +12,12 @@ __pycache__/
 
 #Ignore Test File
 test_file.py
+
+# Local farm assessment database files
+/data/farm_assessments.sqlite3*
+
+# Local farmer market database files
+/data/farmer_market.sqlite3*
+/data/farmer_market.json
+/data/farmer_market.json.tmp
+/data/farmer_market.before-code-change.json
