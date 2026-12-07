@@ -1,28 +1,15 @@
 # IMPORTS
-import json  # Reads and writes the market file
-import os  # Creates the data folder and replaces the saved file
-
-import streamlit as st  # Displays the menu, forms, and messages
-
-
-# Function list
-# Use read_marketplace() to load saved listings and inquiries
-# Use security_code(marketplace_data, code) to find a listing by its seller code
-# Use add_record(records, new_record) to number a new record and add it to the list
-# Use save_change(action, details) to save a listing, inquiry, or sold status
-# Use show_listing(listing) to display the crop, price, weight, and parish
-# Use show_inquiry_form(listing) to let a buyer contact the seller
-# Use browse_produce() to find available crops and send inquiries
-# Use post_produce() to enter and save a new listing
-# Use manage_listing() to read inquiries or mark a listing as sold
+import json  # import json to read and save the market data
+import os  # import os to create folders and replace files
+import streamlit as st  # import streamlit to create the user interface
 
 
-# These paths start in the project folder where the app runs
-marketplace = "data/farmer_market.json"
-temporary_file = "data/farmer_market.json.tmp"
+# Stores information in the json file
+market_file = "data/farmer_market.json"
 
-# List of the parishes in jamaica
-parishes_in_jamaica = [
+
+# list to store the 14 parishes in jamaica
+parishes = [
     "Clarendon",
     "Hanover",
     "Kingston",
@@ -40,291 +27,433 @@ parishes_in_jamaica = [
 ]
 
 
-# Functions
-
-
-def read_marketplace():
-    # Reads the saved listings and inquiries
+# Function 1 - load the saved marketplace data
+def load_market():
+    # try statement to attempt to open the json file
     try:
-        with open(marketplace, "r", encoding="utf-8") as file:
-            return json.load(file)
+        with open(
+            market_file, "r", encoding="utf-8"
+        ) as file:  # open the json file in read mode (r)
+            return json.load(
+                file
+            )  # convert the json data into a python dictionary and return the dictionary to the main program
+
+    # exception handling if the json file does not exist
     except FileNotFoundError:
-        return {"listings": [], "inquiries": []}
+        return {
+            "listings": [],
+            "inquiries": [],
+        }  # return a dictionary containing two empty lists
 
-
-def security_code(marketplace_data, code):
-    # Finds the listing that matches the seller code
-    for listing in marketplace_data["listings"]:
-        if listing.get("seller_code") == code:
-            return listing
-    return None
-
-
-def add_record(records, new_record):
-    # Gives the new record a number and adds it to the list
-    new_id = 1
-    for record in records:
-        if record["id"] >= new_id:
-            new_id = record["id"] + 1
-    new_record["id"] = new_id
-    records.append(new_record)
-
-
-def save_change(action, details):
-    # Saves a new listing or inquiry or marks a listing as sold
-    # Mode x creates the temporary file only if it does not exist
-    # This stops two people from saving changes at the same time
-    try:
-        os.makedirs("data", exist_ok=True)
-        file = open(temporary_file, "x", encoding="utf-8")
-    except FileExistsError:
-        st.warning("The market is saving another change. Please try again.")
-        return False
-    except OSError:
-        st.error("The market could not open its save file. Please try again.")
-        return False
-
-    saved = False
-    try:
-        with file:
-            # Read the latest data in case someone changed a listing while the form was open
-            marketplace_data = read_marketplace()
-            if action == "post":
-                if security_code(marketplace_data, details["seller_code"]) is not None:
-                    st.warning("That seller code is taken. Choose another one.")
-                    return False
-                add_record(marketplace_data["listings"], details)
-            elif action == "inquiry":
-                # Use the listing number so crops with the same name stay separate
-                matching_listing = None
-                for listing in marketplace_data["listings"]:
-                    if listing["id"] == details["listing_id"]:
-                        matching_listing = listing
-                        break
-
-                if matching_listing is None or matching_listing["sold"]:
-                    st.warning("This listing is no longer available.")
-                    return False
-                if (
-                    details["pounds"] < 1
-                    or details["pounds"] > matching_listing["pounds"]
-                ):
-                    st.warning("That quantity is unavailable.")
-                    return False
-                add_record(marketplace_data["inquiries"], details)
-            elif action == "sold":
-                listing = security_code(marketplace_data, details["code"])
-                if listing is None:
-                    st.warning("This listing could not be found.")
-                    return False
-                listing["sold"] = True
-
-            json.dump(marketplace_data, file, indent=2, ensure_ascii=False)
-
-        # Keep the old file until the updated one is ready
-        os.replace(temporary_file, marketplace)
-        saved = True
+    # exception handling if the file cannot be read
     except (OSError, ValueError):
-        st.error("The market could not save your change. Please try again.")
-        return False
-    finally:
-        # If the save stops early, remove the temporary file so another save can start
-        if not saved:
-            os.remove(temporary_file)
-
-    return True
+        st.error(
+            "Sorry, the market data could not be loaded."
+        )  # display an error message
+        st.stop()  # stop the program from running further
 
 
+# Function 2: Save the marketplace data
+def save_market(market):
+    # try statement to attempt to save the data
+    try:
+        os.makedirs(
+            "data", exist_ok=True
+        )  # create the data folder if it does not already exist
+        with open(
+            market_file + ".tmp", "w", encoding="utf-8"
+        ) as file:  # open a temporary file in write mode (w)
+            # convert the python dictionary into json data
+            # indent=2 makes the json file easier to read and understand
+            json.dump(market, file, indent=2, ensure_ascii=False)
+
+        os.replace(
+            market_file + ".tmp", market_file
+        )  # replace the old json file with the updated file
+        return True  # return true to indicate that the data was saved
+
+    # exception handling if the data cannot be saved
+    except OSError:
+        st.error("The market data could not be saved.")  # display an error message
+        return False  # return false because the data was not saved
+
+
+# function 3: Find a listing using the seller's private code
+def find_listing(listings, code):
+    # for loop to go through each dictionary in the listings list
+    # this is an example of the use of a linear search
+    for listing in listings:
+        # if statement to compare the saved code with the entered code
+        if listing["seller_code"] == code:
+            return listing  # return the dictionary containing the matching listing
+
+    return None  # return none if a matching listing was not found
+
+
+# function 4: Generate a unique id number for a listing or inquiry
+def next_id(records):
+    # integer variable to store the next available id number
+    number = 1
+
+    # for loop to go through each record in the list
+    for record in records:
+        # if statement to compare the existing id with the new id
+        if record["id"] >= number:
+            # add one to the existing id to avoid duplicate ids
+            number = record["id"] + 1
+
+    # return the new id number
+    return number
+
+
+# function 5: Display the information about a crop listing
 def show_listing(listing):
-    # Displays the crop name, price, weight, and parish
+    # access the crop key in the dictionary to display the crop name
     st.subheader(listing["crop"])
-    # Divide the price in cents by 100 to show dollars
+
+    # float variable to store the price in dollars
+    # divide by 100 because the price is stored in cents
     price = listing["price_cents"] / 100
-    st.text(f"J${price:,.2f} per lb · {listing['pounds']} lb · {listing['parish']}")
+
+    # f-string to display the price, quantity and parish
+    # .2f displays the price to two decimal places
+    st.write(
+        f"J${price:,.2f} per lb | " f"{listing['pounds']} lb | " f"{listing['parish']}"
+    )
 
 
-def show_inquiry_form(listing):
-    # Shows a form buyers can use to contact the seller
-    with st.expander("Contact seller"):
-        # Use the listing number to give each form its own name
-        with st.form(f"inquiry_{listing['id']}"):
-            name = st.text_input("Your name", max_chars=80)
-            contact = st.text_input("Email or phone", max_chars=100)
-            pounds = st.number_input(
-                "Pounds wanted",
-                min_value=1,
-                max_value=listing["pounds"],
-                value=None,
-                step=1,  # The + and - buttons change the amount by one pound
-            )
-            st.caption("The seller can see your contact details and reply directly.")
-            send = st.form_submit_button("Send inquiry")
+# Load the marketplace data
 
-        if not send:
-            return
-        name = name.strip()
-        contact = contact.strip()
-        if not name or not contact or pounds is None:
-            st.warning("Enter your name, contact details, and quantity.")
-            return
+# Call the load_market() function to retrieve the saved data
+market = load_market()
 
-        inquiry = {
-            "listing_id": listing["id"],
-            "buyer_name": name,
-            "buyer_contact": contact,
-            "pounds": pounds,
-        }
-        if save_change("inquiry", inquiry):
-            st.success("Inquiry sent.")
+# Access the listings list stored in the market dictionary
+listings = market["listings"]
+
+# Access the inquiries list stored in the market dictionary
+inquiries = market["inquiries"]
 
 
-def browse_produce():
-    # Shows available crops and lets buyers send an inquiry
-    crop_search = st.text_input("Search by crop").strip().lower()
-    selected_parish = st.selectbox("Parish", ["All parishes"] + parishes_in_jamaica)
-    marketplace_data = read_marketplace()
+# Session state to remember which listing the seller has opened
 
-    # Read listings newest first and skip sold listings or ones outside the search
-    found_match = False
-    for listing in reversed(marketplace_data["listings"]):
-        if listing["sold"] or crop_search not in listing["crop"].lower():
+# if statement to check if the session variable does not already exist
+if "market_open_code" not in st.session_state:
+    # assign none because no listing has been opened yet
+    st.session_state.market_open_code = None
+
+
+# display the title of the page and introduction
+st.title("Farmer's Market")
+
+st.write("Browse fresh produce, post crops for sale or manage your listing.")
+
+
+# radio buttons to allow the user to select an option
+# list to store the three available options
+choice = st.radio(
+    "What would you like to do?", ["Browse produce", "Post produce", "Manage a listing"]
+)
+
+
+# option 1 - browse produce
+
+# if statement to check if the user selected browse produce
+if choice == "Browse produce":
+    # text input to allow the buyer to search for a crop
+    # strip() removes spaces from the beginning and end
+    # lower() converts the text to lowercase
+    search = st.text_input("Search by crop").strip().lower()
+
+    # selectbox to allow the buyer to filter crops by parish
+    # combine the all parishes list with the list of jamaican parishes
+    parish = st.selectbox("Parish", ["All parishes"] + parishes)
+
+    # integer variable to count the number of matching listings
+    count = 0
+
+    # for loop to go through each crop listing
+    # reversed() displays the newest listings first
+    for listing in reversed(listings):
+        # if statement to check if the crop has already been sold
+        if listing["sold"] == True:
+            # continue skips the current listing
             continue
-        if selected_parish != "All parishes" and selected_parish != listing["parish"]:
+
+        # check if the searched crop does not match the listing
+        if search not in listing["crop"].lower():
+            # skip the listing if the crop does not match
             continue
 
-        found_match = True
+        # check if the listing is outside the selected parish
+        if parish != "All parishes" and parish != listing["parish"]:
+            # skip the listing if the parish does not match
+            continue
+
+        # increase the number of matching listings by one
+        count = count + 1
+
+        # create a container with a border for each crop listing
         with st.container(border=True):
+            # call the function to display the crop information
             show_listing(listing)
-            show_inquiry_form(listing)
 
-    if not found_match:
-        if crop_search or selected_parish != "All parishes":
-            st.info("No produce matches your search.")
-        else:
-            st.info("No produce is listed yet.")
+            # expander to allow the buyer to open the contact form
+            with st.expander("Contact seller"):
+                # create a form to collect the buyer's information
+                # f-string to give each form a unique name using the listing id
+                with st.form(f"inquiry_{listing['id']}"):
+                    # text input to collect the buyer's name
+                    name = st.text_input("Your name", max_chars=80)
+
+                    # text input to collect the buyer's contact information
+                    contact = st.text_input("Email or phone", max_chars=100)
+
+                    # number input to collect the amount of produce wanted
+                    # max_value prevents the buyer from requesting too much
+                    pounds = st.number_input(
+                        "Pounds wanted",
+                        min_value=1,
+                        max_value=listing["pounds"],
+                        value=None,
+                        step=1,
+                    )
+
+                    # display information about the buyer's contact details
+                    st.caption("The seller can see your contact details.")
+
+                    # boolean variable to check if the button was clicked
+                    send = st.form_submit_button("Send inquiry")
+
+                # if statement to check if the buyer submitted the form
+                if send:
+                    # strip() method to remove unnecessary spaces
+                    name = name.strip()
+                    contact = contact.strip()
+
+                    # validation to check if any required information is missing
+                    if name == "" or contact == "" or pounds is None:
+                        # display a warning message
+                        st.warning("Enter your name, contact and quantity.")
+
+                    # validation to check if the requested quantity is available
+                    elif pounds < 1 or pounds > listing["pounds"]:
+                        # display a warning message
+                        st.warning("That quantity is unavailable.")
+
+                    # else statement to save the inquiry if the information is valid
+                    else:
+                        # dictionary to store the buyer's inquiry
+                        inquiry = {
+                            "id": next_id(inquiries),
+                            "listing_id": listing["id"],
+                            "buyer_name": name,
+                            "buyer_contact": contact,
+                            "pounds": pounds,
+                        }
+
+                        # append() list method to add the inquiry to the list
+                        inquiries.append(inquiry)
+
+                        # call the save_market() function to save the inquiry
+                        if save_market(market):
+                            # display a success message
+                            st.success("Inquiry sent.")
+
+    # if statement to check if no matching crops were found
+    if count == 0:
+        # display an information message
+        st.info("No available produce matches your search.")
 
 
-def post_produce():
-    # Lets a seller enter and save a new listing
-    # A form sends all the listing details together when the seller clicks post
+# Option 2: post produce
+
+# elif statement to check if the user selected post produce
+elif choice == "Post produce":
+    # form to collect all the seller's information together
     with st.form("post_produce"):
+        # text input to collect the crop name
         crop = st.text_input("Crop name", max_chars=60).strip()
+
+        # number input to collect the price per pound in jamaican dollars
         price = st.number_input(
             "Price per pound (J$)",
             min_value=0.01,
             max_value=100000.0,
             value=None,
-            step=0.01,  # The + and - buttons change the price by one cent
+            step=0.01,
             format="%.2f",
         )
-        # Use step=1 to add or subtract one pound at a time
-        pounds = st.number_input("Pounds available", 1, 100000, value=None, step=1)
-        parish = st.selectbox("Pickup parish", parishes_in_jamaica, index=None)
-        seller_code = st.text_input(
-            "Private seller code",
-            type="password",
-            max_chars=64,
-            help="Use at least 8 characters and pick a code that's hard to guess.",
-        )
-        # The post variable tells us whether the seller clicked the button
-        post = st.form_submit_button("Post listing", type="primary")
 
+        # number input to collect the available quantity in pounds
+        pounds = st.number_input(
+            "Pounds available", min_value=1, max_value=100000, value=None, step=1
+        )
+
+        # selectbox to allow the seller to choose a pickup parish
+        # index=None prevents a parish from being automatically selected
+        parish = st.selectbox("Pickup parish", parishes, index=None)
+
+        # text input to collect the seller's private code
+        # type=password hides the characters while they are being entered
+        code = st.text_input("Private seller code", type="password", max_chars=30)
+
+        # display instructions for creating a seller code
+        st.caption(
+            "Use at least 8 characters and use a private seller code that is very hard to guess."
+        )
+
+        # boolean variable to check if the seller submitted the form
+        post = st.form_submit_button("Post listing")
+
+    # if statement to check if the post button was clicked
     if post:
-        seller_code = seller_code.strip()
-        # Ignore common separators when checking the crop name for letters and numbers
+        # strip() method to remove unnecessary spaces
+        code = code.strip()
+
+        # replace() method to temporarily remove spaces, hyphens and apostrophes
+        # this allows crop names such as sweet potato
         crop_letters = crop.replace(" ", "").replace("-", "").replace("'", "")
-        if (
-            not crop
-            or price is None
-            or pounds is None
-            or parish not in parishes_in_jamaica
-        ):
-            st.warning("Enter the crop, price, quantity, and pickup parish.")
-        elif not crop_letters.isalnum():
+
+        # validation to check if any required information is missing
+        if crop == "" or price is None or pounds is None or parish not in parishes:
+            # display a warning message
+            st.warning("Enter the crop, price, quantity and parish.")
+
+        # isalnum() method to check for letters and numbers
+        elif crop_letters.isalnum() == False:
+            # display a warning message
             st.warning(
-                "Use letters, numbers, spaces, hyphens, or apostrophes in the crop name."
+                "Use letters, numbers, spaces, hyphens or apostrophes in the crop name."
             )
-        elif not 0.01 <= price <= 100000 or not 1 <= pounds <= 100000:
+
+        # validation to check if the price and quantity are within range
+        elif price < 0.01 or price > 100000 or pounds < 1 or pounds > 100000:
+            # display a warning message
             st.warning("Enter a valid price and quantity.")
-        elif len(seller_code) < 8:
-            st.warning("Use at least 8 characters for your seller code.")
+
+        # len() function to check the length of the seller code
+        elif len(code) < 8:
+            # display a warning message
+            st.warning("Your seller code must contain at least 8 characters.")
+
+        # call the find_listing() function to check for duplicate seller codes
+        elif find_listing(listings, code) is not None:
+            # display a warning message
+            st.warning("That seller code is taken. Choose another one.")
+
+        # else statement to create the listing if all the information is valid
         else:
+            # dictionary to store the seller's crop information
             listing = {
+                "id": next_id(listings),
                 "crop": crop,
                 "price_cents": round(price * 100),
                 "pounds": pounds,
                 "parish": parish,
-                "seller_code": seller_code,
+                "seller_code": code,
                 "sold": False,
             }
-            if save_change("post", listing):
-                st.success("Listing posted. Keep your seller code to manage it later.")
+
+            # the price is multiplied by 100 to convert dollars to cents
+            # the round() function converts the result into a whole number
+            # false indicates that the crop has not been sold
+
+            # append() list method to add the new listing to the list
+            listings.append(listing)
+
+            # call the save_market() function to save the updated data
+            if save_market(market):
+                # display a success message
+                st.success("Listing posted! Keep your seller code to manage it later.")
 
 
-def manage_listing():
-    # Lets a seller read inquiries or mark a listing as sold
-    marketplace_data = read_marketplace()
+# option 3: Manage a listing
+
+# elif statement to check if the user selected manage a listing
+elif choice == "Manage a listing":
+    # form to allow the seller to enter their private code
+    # clear_on_submit clears the form after submission
     with st.form("open_listing", clear_on_submit=True):
-        entered_code = st.text_input(
-            "Private seller code", type="password", max_chars=64
-        )
+        # password input to collect the seller's private code
+        code = st.text_input("Private seller code", type="password", max_chars=30)
+
+        # boolean variable to check if the button was clicked
         open_listing = st.form_submit_button("Open listing")
 
+    # if statement to check if the seller submitted the form
     if open_listing:
-        entered_code = entered_code.strip()
-        if entered_code and security_code(marketplace_data, entered_code) is not None:
-            st.session_state["market_open_code"] = entered_code
-        else:
-            st.session_state["market_open_code"] = None
+        # call the find_listing() function to search for the seller code
+        listing = find_listing(listings, code.strip())
+
+        # if statement to check if the listing was not found
+        if listing is None:
+            # reset the session variable
+            st.session_state.market_open_code = None
+
+            # display a warning message
             st.warning("No listing matches that code.")
 
-    # Show buyer contact details only after the seller opens their listing
-    current_code = st.session_state["market_open_code"]
-    listing = None
-    if current_code:
-        listing = security_code(marketplace_data, current_code)
+        # else statement if the listing was found
+        else:
+            # session state to remember the seller code when the page reruns
+            st.session_state.market_open_code = code.strip()
 
+    # call the function to retrieve the seller's opened listing
+    listing = find_listing(listings, st.session_state.market_open_code)
+
+    # if statement to check if a matching listing exists
     if listing is not None:
+        # call the function to display the crop information
         show_listing(listing)
-        if listing["sold"]:
+
+        # if statement to check if the crop has already been sold
+        if listing["sold"] == True:
+            # display the sold status
             st.info("Sold")
+
+        # elif statement to check if the mark as sold button was clicked
         elif st.button("Mark as sold"):
-            if save_change("sold", {"code": current_code}):
+            # update the boolean value in the listing dictionary
+            listing["sold"] = True
+
+            # call the function to save the updated listing
+            if save_market(market):
+                # rerun the page to display the updated status
                 st.rerun()
 
+        # if statement to check if the close listing button was clicked
         if st.button("Close listing"):
-            st.session_state["market_open_code"] = None
+            # reset the seller code stored in session state
+            st.session_state.market_open_code = None
+
+            # rerun the page to hide the listing
             st.rerun()
 
+        # display the heading for the buyer inquiries
         st.subheader("Buyer inquiries")
-        found_inquiry = False
-        for inquiry in reversed(marketplace_data["inquiries"]):
+
+        # integer variable to count the number of inquiries
+        count = 0
+
+        # for loop to go through each inquiry in the list
+        # reversed() displays the newest inquiries first
+        for inquiry in reversed(inquiries):
+            # compare the listing ids to find inquiries for this specific crop
             if inquiry["listing_id"] == listing["id"]:
-                found_inquiry = True
+                # increase the number of matching inquiries by one
+                count = count + 1
+
+                # create a container for each buyer inquiry
                 with st.container(border=True):
-                    st.text(f"{inquiry['buyer_name']} · {inquiry['pounds']} lb")
+                    # f-string to display the buyer's name and quantity wanted
+                    st.text(f"{inquiry['buyer_name']} | {inquiry['pounds']} lb")
+
+                    # access the buyer_contact key to display the contact details
                     st.text(inquiry["buyer_contact"])
 
-        if not found_inquiry:
+        # if statement to check if there are no inquiries
+        if count == 0:
+            # display an information message
             st.info("No buyer inquiries yet.")
 
-
-# Information page
-# Remember the code in this browser session after the page runs again
-st.session_state.setdefault("market_open_code", None)
-
-st.title("Farmer Market")
-menu_option = st.radio(
-    "What would you like to do?",
-    ["1. Browse produce", "2. Post produce", "3. Manage a listing"],
-)
-# Use index 0 to get the option number from the start of the label
-choice = menu_option[0]
-
-# Call the function for the option the user picked
-if choice == "1":
-    browse_produce()
-elif choice == "2":
-    post_produce()
-elif choice == "3":
-    manage_listing()
+# More updates are coming to the farmer's market very soon!
