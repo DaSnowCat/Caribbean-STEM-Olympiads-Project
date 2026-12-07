@@ -1,4 +1,4 @@
-# Imports
+# IMPORTS
 import json  # Reads and writes the market file
 import os  # Creates the data folder and replaces the saved file
 

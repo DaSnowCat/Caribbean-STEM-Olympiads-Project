@@ -9,9 +9,10 @@ st.title("Edu-Agro")
 st.write("Building Innovation and Climate Resilience for Agriulture In the Caribbean")
 
 
-# Some welcome message
+# Welcome message for Edu-Agro
 st.header("Welcome to Edu-Agro! ")
 
+# Hook message for Edu-Agro
 st.write(
     "\nAre you a small-scale farmer looking to help your crops be at the optimal level?\n"
     "\nOr a student intrested in leanring more about agricultural practices?\n"
@@ -22,6 +23,7 @@ st.write("Well you've come to the right place!")
 # Header for What is Edu-Agro is all about
 st.header("What is Edu-Agro?")
 
+#Definition of Edu-Agro
 st.write(
     "Edu-Agro is an agricultural education and resource application designed "
     "to empower small-scale Jamaican farmers with the knowledge and tools "
@@ -38,6 +40,7 @@ st.write(
     "supporting their livelihoods and promoting local agriculture."
 )
 
+# Mission for Edu-Agro app
 st.header("Our Mission")
 st.write(
     "Our mission is to empower Jamaican farmers through education, "
@@ -46,7 +49,7 @@ st.write(
 )
 
 
-# Buttons
+# BUTTONS
 
 st.header("Check Out What We Offer")
 
