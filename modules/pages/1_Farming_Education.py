@@ -1,7 +1,7 @@
 # IMPORTS
 import streamlit as st
 
-st.title("🌾 Farming Education")
+st.title("🌾 Farming Education!")
 st.write("Learn how farming techniques can help protect crops, soil, and water.")
 st.page_link("modules/pages/6_References.py", label="View the APA references")
 
